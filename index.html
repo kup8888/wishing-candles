@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>18 Dilek Mumu — Gece Yolu</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 12%, #1a2a46 0%, #0b1426 48%, #04070e 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #eaf2ff;
+    }
+
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .scene {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .candle {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(var(--s, 0.55));
+      transform-origin: center center;
+      transition:
+        left 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+        top 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.7s ease,
+        filter 0.7s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      filter: drop-shadow(0 0 8px rgba(255, 195, 110, 0.25));
+      animation: floatY var(--fd, 5.5s) ease-in-out infinite alternate;
+      animation-delay: var(--fdelay, 0s);
+    }
+
+    @keyframes floatY {
+      from { margin-top: -3px; }
+      to   { margin-top: 4px; }
+    }
+
+    .candle.active {
+      z-index: 40 !important;
+      animation: none;
+      opacity: 1 !important;
+      filter: blur(0) drop-shadow(0 0 28px rgba(255, 190, 95, 0.65));
+    }
+
+    .candle.dimmed {
+      opacity: 0.35;
+      filter: blur(0.6px);
+    }
+
+    .flame-wrap {
+      position: relative;
+      width: 16px;
+      height: 28px;
+      margin-bottom: -2px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .glow {
+      position: absolute;
+      bottom: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 206, 118, 0.55) 0%, rgba(255, 130, 40, 0.14) 50%, transparent 75%);
+      animation: glowPulse 0.22s infinite alternate;
+      pointer-events: none;
+    }
+
+    .flame {
+      position: relative;
+      width: 6.5px;
+      height: 18px;
+      background: radial-gradient(ellipse at 50% 82%, #fffbe2 0%, #ffd369 36%, #ff8b24 72%, rgba(255, 80, 10, 0) 100%);
+      border-radius: 50% 50% 38% 38% / 70% 70% 30% 30%;
+      transform-origin: 50% 92%;
+      animation: flicker 0.16s infinite alternate ease-in-out;
+    }
+
+    .wick {
+      width: 1.5px;
+      height: 4px;
+      background: #231812;
+      z-index: 2;
+    }
+
+    .body {
+      width: 6px;
+      height: var(--h, 64px);
+      border-radius: 2px;
+      background: linear-gradient(90deg, #c7d1e0 0%, #f8fbff 42%, #ffffff 60%, #c0cadb 100%);
+      box-shadow:
+        inset 0 4px 6px rgba(255, 210, 130, 0.55),
+        0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    @keyframes flicker {
+      0%   { transform: rotate(-2.5deg) scaleX(0.94) scaleY(1.03); }
+      50%  { transform: rotate(2deg) scaleX(1.05) scaleY(0.96); }
+      100% { transform: rotate(-1deg) scaleX(0.97) scaleY(1.04); }
+    }
+
+    @keyframes glowPulse {
+      from { transform: scale(0.9); opacity: 0.7; }
+      to   { transform: scale(1.12); opacity: 1; }
+    }
+
+    .hud {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .status {
+      font-size: 13px;
+      color: rgba(235, 243, 255, 0.88);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+      text-align: center;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(12, 20, 38, 0.72);
+      backdrop-filter: blur(10px);
+      color: #f5f8ff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: rgba(255, 215, 150, 0.22);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="scene" id="scene"></div>
+
+  <div class="hud">
+    <div class="status" id="status">18 mum uzakta, yıldızlı orman yolunda yanıyor…</div>
+    <div class="btn-row">
+      <button id="pullBtn">Çek (1 / 18)</button>
+      <button id="releaseBtn" style="display:none;">Dileğimi Tuttum, Bırak</button>
+    </div>
+  </div>
+
+  <script>
+    const SHOW_SNOW = false; // İstersen true yapıp çok hafif kar açabilirsin
+
+    const canvas = document.getElementById("bg");
+    const ctx = canvas.getContext("2d");
+    let W, H, stars = [], flakes = [], silhouettes = [];
+
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => (s = (s * 16807) % 2147483647) / 2147483647;
+    }
+
+    function buildScene() {
+      const rand = seededRandom(88421);
+
+      // Sadece üst gökyüzünde temiz yıldızlar (kar noktası yok)
+      stars = Array.from({ length: 135 }, () => {
+        const yBias = Math.pow(rand(), 1.55);
+        return {
+          x: rand() * W,
+          y: yBias * H * 0.56,
+          r: rand() < 0.14 ? rand() * 1.4 + 1.1 : rand() * 0.8 + 0.25,
+          p: rand() * Math.PI * 2,
+          speed: rand() * 0.018 + 0.006,
+          tint: rand() > 0.72 ? "215, 232, 255" : "250, 248, 242",
+          sparkle: rand() > 0.92
+        };
+      });
+
+      // Organik ağaç siluetleri (yol kenarlarından ufka doğru)
+      silhouettes = [];
+      const horizonY = H * 0.57;
+      const countPerSide = 16;
+
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < countPerSide; i++) {
+          const t = i / (countPerSide - 1); // 0: ufuk, 1: ön plan
+          const depth = Math.pow(t, 1.35);
+          const roadHalfAtDepth = W * (0.025 + depth * 0.14);
+          const offsetFromRoad = W * (0.02 + depth * 0.34) + (rand() - 0.5) * W * 0.04;
+          const x = W * 0.5 + side * (roadHalfAtDepth + offsetFromRoad);
+          const baseY = horizonY + depth * (H - horizonY) * 1.08;
+          const h = H * (0.08 + depth * 0.44);
+          const w = h * (0.26 + rand() * 0.16);
+          const branches = 5 + Math.floor(rand() * 4);
+          const lean = (rand() - 0.5) * 0.08;
+
+          silhouettes.push({ side, x, baseY, h, w, depth, branches, lean, rand: rand() });
+        }
+      }
+      silhouettes.sort((a, b) => a.depth - b.depth);
+
+      flakes = Array.from({ length: 14 }, () => ({
+        x: rand() * W,
+        y: rand() * H,
+        r: rand() * 0.9 + 0.3,
+        vy: rand() * 0.25 + 0.1,
+        vx: (rand() - 0.5) * 0.12
+      }));
+    }
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      buildScene();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function drawSky() {
+      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+      sky.addColorStop(0, "#050a14");
+      sky.addColorStop(0.55, "#0d1a30");
+      sky.addColorStop(1, "#182942");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H * 0.65);
+
+      // Ufukta hafif soğuk ay ışığı
+      const moonGlow = ctx.createRadialGradient(W * 0.5, H * 0.55, 8, W * 0.5, H * 0.55, W * 0.42);
+      moonGlow.addColorStop(0, "rgba(155, 185, 220, 0.16)");
+      moonGlow.addColorStop(1, "rgba(10, 18, 32, 0)");
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(0, 0, W, H * 0.72);
+    }
+
+    function drawRoad() {
+      const horizonY = H * 0.57;
+
+      // Karlı yan zemin (yumuşak geçiş)
+      const ground = ctx.createLinearGradient(0, horizonY, 0, H);
+      ground.addColorStop(0, "#142136");
+      ground.addColorStop(0.35, "#0d1626");
+      ground.addColorStop(1, "#060a12");
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, horizonY, W, H - horizonY);
+
+      // Perspektif yol
+      const roadGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+      roadGrad.addColorStop(0, "#24344d");
+      roadGrad.addColorStop(0.45, "#172235");
+      roadGrad.addColorStop(1, "#0b111c");
+
+      ctx.fillStyle = roadGrad;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.478, horizonY);
+      ctx.lineTo(W * 0.522, horizonY);
+      ctx.lineTo(W * 0.74, H);
+      ctx.lineTo(W * 0.26, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Yol kenarlarındaki ince kar çizgileri
+      ctx.strokeStyle = "rgba(195, 215, 240, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.478, horizonY);
+      ctx.lineTo(W * 0.26, H);
+      ctx.moveTo(W * 0.522, horizonY);
+      ctx.lineTo(W * 0.74, H);
+      ctx.stroke();
+
+      // Kesikli orta iz (derinliğe göre uzayan)
+      ctx.strokeStyle = "rgba(215, 228, 245, 0.25)";
+      for (let i = 1; i <= 7; i++) {
+        const t0 = Math.pow(i / 8.5, 1.75);
+        const t1 = Math.pow((i + 0.45) / 8.5, 1.75);
+        const y0 = horizonY + t0 * (H - horizonY);
+        const y1 = horizonY + t1 * (H - horizonY);
+        ctx.lineWidth = Math.max(0.6, t0 * 3.2);
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5, y0);
+        ctx.lineTo(W * 0.5, y1);
+        ctx.stroke();
+      }
+    }
+
+    function drawOrganicTree(t) {
+      const { x, baseY, h, w, depth, branches, lean, rand } = t;
+      const r = Math.round(9 + depth * 12);
+      const g = Math.round(15 + depth * 20);
+      const b = Math.round(27 + depth * 32);
+
+      ctx.save();
+      ctx.translate(x, baseY);
+
+      // İnce gövde
+      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.82 + depth * 0.18})`;
+      ctx.lineWidth = Math.max(1.2, w * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(w * lean, -h * 0.5, w * lean * 1.4, -h * 0.92);
+      ctx.stroke();
+
+      // Düzensiz, katmanlı çam dalları (düz üçgen değil)
+      for (let i = 0; i < branches; i++) {
+        const k = i / (branches - 1); // 0: tepe, 1: alt
+        const y = -h * (0.95 - k * 0.78);
+        const span = w * (0.14 + Math.pow(k, 0.85) * 0.68) * (0.85 + ((i * 37 + Math.floor(rand * 100)) % 30) / 100);
+        const droop = h * (0.03 + k * 0.06);
+
+        ctx.fillStyle = `rgba(${r}, ${g + 4}, ${b + 8}, ${0.72 + depth * 0.25})`;
+        ctx.beginPath();
+        ctx.moveTo(w * lean * (1 - k * 0.4), y - h * 0.09);
+        ctx.quadraticCurveTo(-span * 0.55, y + droop * 0.35, -span, y + droop);
+        ctx.quadraticCurveTo(-span * 0.25, y + droop * 0.85, 0, y + droop * 0.65);
+        ctx.quadraticCurveTo(span * 0.25, y + droop * 0.85, span, y + droop);
+        ctx.quadraticCurveTo(span * 0.55, y + droop * 0.35, w * lean * (1 - k * 0.4), y - h * 0.09);
+        ctx.closePath();
+        ctx.fill();
+
+        // Üst dalda çok silik ay ışığı kırağısı
+        ctx.strokeStyle = `rgba(175, 198, 228, ${0.06 + depth * 0.14})`;
+        ctx.lineWidth = Math.max(0.6, depth * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(0, y - h * 0.05);
+        ctx.lineTo(-span * 0.68, y + droop * 0.65);
+        ctx.moveTo(0, y - h * 0.05);
+        ctx.lineTo(span * 0.68, y + droop * 0.65);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function loopBg() {
+      ctx.clearRect(0, 0, W, H);
+      drawSky();
+
+      // Yıldızlar
+      stars.forEach(s => {
+        s.p += s.speed;
+        const alpha = 0.35 + (Math.sin(s.p) * 0.5 + 0.5) * 0.65;
+        ctx.fillStyle = `rgba(${s.tint}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.sparkle && alpha > 0.78) {
+          const arm = s.r * 3.4;
+          ctx.strokeStyle = `rgba(235, 244, 255, ${(alpha - 0.65) * 1.2})`;
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(s.x - arm, s.y);
+          ctx.lineTo(s.x + arm, s.y);
+          ctx.moveTo(s.x, s.y - arm);
+          ctx.lineTo(s.x, s.y + arm);
+          ctx.stroke();
+        }
+      });
+
+      drawRoad();
+      silhouettes.forEach(drawOrganicTree);
+
+      if (SHOW_SNOW) {
+        flakes.forEach(f => {
+          f.y += f.vy;
+          f.x += f.vx;
+          if (f.y > H) { f.y = -4; f.x = Math.random() * W; }
+          ctx.fillStyle = "rgba(225, 238, 255, 0.35)";
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      requestAnimationFrame(loopBg);
+    }
+    loopBg();
+
+    const scene = document.getElementById("scene");
+    const pullBtn = document.getElementById("pullBtn");
+    const releaseBtn = document.getElementById("releaseBtn");
+    const statusEl = document.getElementById("status");
+
+    const TOTAL = 18;
+    const candles = [];
+    let currentIndex = 0;
+    let activeCandle = null;
+
+    for (let i = 0; i < TOTAL; i++) {
+      const t = i / (TOTAL - 1);
+      const baseLeft = 24 + t * 52 + Math.sin(i * 2.4) * 3.2;
+      const arch = Math.pow((t - 0.5) * 2, 2) * 9;
+      const jitterY = ((i % 3) - 1) * 4.2;
+      const baseTop = 34 + arch + jitterY;
+      const scale = 0.44 + (i % 3) * 0.05;
+      const height = 56 + (i % 4) * 8;
+
+      const el = document.createElement("div");
+      el.className = "candle";
+      el.style.left = baseLeft + "%";
+      el.style.top = baseTop + "%";
+      el.style.setProperty("--s", scale);
+      el.style.setProperty("--h", height + "px");
+      el.style.setProperty("--fd", (4.6 + (i % 5) * 0.5) + "s");
+      el.style.setProperty("--fdelay", (-i * 0.35) + "s");
+      el.innerHTML = `
+        <div class="flame-wrap">
+          <div class="glow"></div>
+          <div class="flame" style="animation-duration:${(0.13 + (i % 4) * 0.03).toFixed(2)}s"></div>
+        </div>
+        <div class="wick"></div>
+        <div class="body"></div>
+      `;
+
+      el.dataset.left = baseLeft + "%";
+      el.dataset.top = baseTop + "%";
+      el.dataset.scale = scale;
+      el.dataset.num = i + 1;
+      el.addEventListener("click", () => focusCandle(el));
+      scene.appendChild(el);
+      candles.push(el);
+    }
+
+    function focusCandle(el) {
+      if (activeCandle === el) return;
+      if (activeCandle) releaseCandle();
+      activeCandle = el;
+
+      candles.forEach(c => {
+        if (c === el) {
+          c.classList.add("active");
+          c.classList.remove("dimmed");
+          c.style.left = "50%";
+          c.style.top = "48%";
+          c.style.setProperty("--s", 1.55);
+        } else {
+          c.classList.add("dimmed");
+        }
+      });
+
+      statusEl.textContent = `${el.dataset.num}. mum yaklaştı — dileğini tut…`;
+      pullBtn.style.display = "none";
+      releaseBtn.style.display = "inline-block";
+    }
+
+    function releaseCandle() {
+      if (!activeCandle) return;
+      const c = activeCandle;
+      c.classList.remove("active");
+      c.style.left = c.dataset.left;
+      c.style.top = c.dataset.top;
+      c.style.setProperty("--s", c.dataset.scale);
+      candles.forEach(x => x.classList.remove("dimmed"));
+      activeCandle = null;
+
+      currentIndex = Number(c.dataset.num) % TOTAL;
+      pullBtn.textContent = `Çek (${currentIndex + 1} / ${TOTAL})`;
+      statusEl.textContent = "bu mumlar dileklerini gerceklestiricek…";
+      pullBtn.style.display = "inline-block";
+      releaseBtn.style.display = "none";
+    }
+
+    pullBtn.addEventListener("click", () => focusCandle(candles[currentIndex]));
+    releaseBtn.addEventListener("click", releaseCandle);
+  </script>
+</body>
+</html>
+
